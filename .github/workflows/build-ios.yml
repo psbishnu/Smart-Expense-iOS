@@ -1,0 +1,38 @@
+name: Build Smart Expense Manager IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CocoaPods dependencies
+        working-directory: src
+        run: |
+          set -euo pipefail
+          command -v pod || brew install cocoapods
+          pod install
+      - name: Build device application
+        working-directory: src
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -workspace 'Smart Expense Manager.xcworkspace' -scheme 'Smart Expense Manager' -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/expense-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' CODE_SIGN_ENTITLEMENTS='' build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/expense-build/Build/Products/Release-iphoneos/SmartExpenseManager.app"
+          test -d "$APP"
+          mkdir -p dist/Payload
+          ditto "$APP" "dist/Payload/SmartExpenseManager.app"
+          cd dist
+          /usr/bin/zip -qry Smart_Expense_Manager.ipa Payload
+          unzip -tq Smart_Expense_Manager.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Smart_Expense_Manager_iOS
+          path: dist/Smart_Expense_Manager.ipa
+          if-no-files-found: error
